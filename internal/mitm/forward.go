@@ -269,6 +269,12 @@ func (p *Proxy) forwardRequest(
 	if canStream {
 		body = r.Body
 		contentLength = r.ContentLength
+		// MaxBytesReader wraps even http.NoBody. A non-nil wrapped body
+		// with length zero means unknown length to the client transport,
+		// which would emit chunked encoding for an empty POST.
+		if contentLength == 0 {
+			body = http.NoBody
+		}
 	} else {
 		r.Body = http.MaxBytesReader(w, r.Body, brokercore.MaxMaterializeBytes)
 		body, contentLength, err = brokercore.MaterializeRequestBody(r.Body)
