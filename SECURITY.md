@@ -24,4 +24,4 @@ Security fixes ship in the latest release. Keep your Agent Vault installation up
 
 ## General security contact
 
-For compliance documentation, security questionnaires, penetration-test reports and SOC 2 requests, use [security@infisical.com](mailto:security@infisical.com). That address is not a vulnerability intake channel.
+For compliance documentation, security questionnaires, penetration-test reports and SOC 2 requests, use [security@infisical.com](mailto:security@infisical.com). If you cannot use our Bugcrowd program, you can also send a vulnerability report to that address.
