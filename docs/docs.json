@@ -297,6 +297,10 @@
     { "source": "/how-it-works", "destination": "/" },
     { "source": "/learn/connect-custom-agent", "destination": "/guides/connect-custom-agent" },
     { "source": "/first-proposal", "destination": "/quickstart/claude-code" },
-    { "source": "/self-hosting/ha-postgres", "destination": "/self-hosting/postgres" }
+    { "source": "/self-hosting/ha-postgres", "destination": "/self-hosting/postgres" },
+    { "source": "/guides/container-sandbox", "destination": "/guides/container-isolation" },
+    { "source": "/maintenance", "destination": "/self-hosting/maintenance" },
+    { "source": "/security", "destination": "/learn/security" },
+    { "source": "/guides/self-hosting/local", "destination": "/self-hosting/local" }
   ]
 }
