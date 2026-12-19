@@ -164,7 +164,7 @@ jobs:
           cache-dependency-path: sdks/sdk-typescript/package-lock.json
 
       - name: Install
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts && npm rebuild esbuild
 
       - name: Typecheck
         run: npm run typecheck
