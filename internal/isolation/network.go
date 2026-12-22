@@ -1,10 +1,12 @@
 package isolation
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os/exec"
@@ -73,17 +75,59 @@ func CreatePerInvocationNetwork(ctx context.Context, sessionID string) (*Network
 }
 
 func inspectNetworkGateway(ctx context.Context, name string) (net.IP, error) {
-	cmd := exec.CommandContext(ctx, "docker", "network", "inspect", name,
-		"--format", "{{range .IPAM.Config}}{{.Gateway}}{{end}}")
+	// `{{json .}}` and a Go-side parse: a template over .IPAM.Config fails
+	// on Podman (exit 125), whose inspect output has no IPAM field.
+	cmd := exec.CommandContext(ctx, "docker", "network", "inspect", name, "--format", "{{json .}}")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("docker network inspect %s: %w", name, err)
 	}
-	gw := net.ParseIP(strings.TrimSpace(string(out)))
-	if gw == nil {
-		return nil, fmt.Errorf("docker network inspect %s: empty gateway", name)
+	gw, err := parseNetworkGateway(out)
+	if err != nil {
+		return nil, fmt.Errorf("docker network inspect %s: %w", name, err)
 	}
 	return gw, nil
+}
+
+// parseNetworkGateway returns the first usable gateway from `network
+// inspect` JSON, either Docker's IPAM.Config[].Gateway or Podman's
+// subnets[].gateway. The input may be one object or an array of them.
+// encoding/json matches keys case-insensitively, so these tags also
+// accept Podman's lowercase keys.
+func parseNetworkGateway(data []byte) (net.IP, error) {
+	type entry struct {
+		IPAM struct {
+			Config []struct{ Gateway string } `json:"Config"`
+		} `json:"IPAM"`
+		Subnets []struct{ Gateway string } `json:"Subnets"`
+	}
+	var entries []entry
+	if data = bytes.TrimSpace(data); len(data) > 0 && data[0] == '[' {
+		if err := json.Unmarshal(data, &entries); err != nil {
+			return nil, fmt.Errorf("parse network inspect: %w", err)
+		}
+	} else {
+		var e entry
+		if err := json.Unmarshal(data, &e); err != nil {
+			return nil, fmt.Errorf("parse network inspect: %w", err)
+		}
+		entries = append(entries, e)
+	}
+	for _, e := range entries {
+		var gws []string
+		for _, c := range e.IPAM.Config {
+			gws = append(gws, c.Gateway)
+		}
+		for _, sn := range e.Subnets {
+			gws = append(gws, sn.Gateway)
+		}
+		for _, g := range gws {
+			if ip := net.ParseIP(strings.TrimSpace(g)); ip != nil {
+				return ip, nil
+			}
+		}
+	}
+	return nil, errors.New("empty gateway")
 }
 
 // RemoveNetwork is a best-effort teardown.
