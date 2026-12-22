@@ -269,3 +269,4 @@ You might also make a great addition to our team. We're growing fast and would l
 ---
 
 > **Use Agent Vault in Infisical.** This open-source project is no longer the recommended way to run Agent Vault. See the [Infisical Agent Vault documentation](https://infisical.com/docs/documentation/platform/agent-vault/overview) to get started.
+ 
