@@ -153,3 +153,12 @@ func assertStringFlag(t *testing.T, cmd *cobra.Command, name, want string) {
 		t.Fatalf("--%s = %q, want %q", name, got, want)
 	}
 }
+
+func TestRunProfileRejectsExplicitZeroTTL(t *testing.T) {
+	path := writeRunProfiles(t, "profiles:\n  planner:\n    ttl: 0\n")
+	cmd := profileTestCommand()
+	cmd.SetArgs([]string{"--profile", "planner", "--profiles-file", path, "--", "echo"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "ttl must be between") {
+		t.Fatalf("expected zero TTL rejection before session lookup, got %v", err)
+	}
+}

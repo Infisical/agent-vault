@@ -51,7 +51,7 @@ Two modes:
     --ttl has no effect in agent mode and is rejected (the token's lifetime
     is fixed at mint time).
 
-Named profiles can supply the vault, role, TTL, isolation, image, mounts, and
+Named profiles can supply the vault, TTL, isolation, image, mounts, and
 safe container persistence settings from ~/.agent-vault/profiles.yaml. Explicit
 CLI flags override profile values.
 

@@ -20,7 +20,7 @@ type runProfilesConfig struct {
 
 type runProfile struct {
 	Vault            string   `yaml:"vault"`
-	TTL              int      `yaml:"ttl"`
+	TTL              *int     `yaml:"ttl"`
 	Isolation        string   `yaml:"isolation"`
 	Image            string   `yaml:"image"`
 	Mounts           []string `yaml:"mounts"`
@@ -101,7 +101,7 @@ func validateRunProfile(name string, profile runProfile) error {
 	if strings.TrimSpace(name) == "" || strings.TrimSpace(name) != name {
 		return fmt.Errorf("run profile name %q is invalid", name)
 	}
-	if profile.TTL != 0 && (profile.TTL < 300 || profile.TTL > 604800) {
+	if profile.TTL != nil && (*profile.TTL < 300 || *profile.TTL > 604800) {
 		return fmt.Errorf("run profile %q: ttl must be between 300 and 604800 seconds", name)
 	}
 	if profile.Isolation != "" && profile.Isolation != string(IsolationHost) && profile.Isolation != string(IsolationContainer) {
@@ -119,11 +119,11 @@ func applyRunProfileFlags(cmd *cobra.Command, profile runProfile) error {
 		{"isolation", profile.Isolation},
 		{"image", profile.Image},
 	}
-	if profile.TTL > 0 {
+	if profile.TTL != nil {
 		values = append(values, struct {
 			name  string
 			value string
-		}{"ttl", fmt.Sprintf("%d", profile.TTL)})
+		}{"ttl", fmt.Sprintf("%d", *profile.TTL)})
 	}
 	for _, value := range values {
 		if value.value == "" || cmd.Flags().Changed(value.name) {
