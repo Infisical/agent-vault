@@ -206,6 +206,40 @@ func fetchProposal(sess *session.ClientSession, vault string, id int) (*store.Pr
 	return parseProposalJSON(respBody)
 }
 
+// fetchProposalAsAgent fetches a proposal from the agent API. The admin API
+// refuses proxy-role agents once a proposal is no longer pending, which is the
+// change they poll for.
+func fetchProposalAsAgent(sess *session.ClientSession, vault string, id int) (*store.Proposal, error) {
+	url := fmt.Sprintf("%s/v1/proposals/%d", sess.Address, id)
+	respBody, err := doVaultScopedRequestWithBody("GET", url, sess.Token, vault, nil)
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		ID          int             `json:"id"`
+		Status      string          `json:"status"`
+		Services    json.RawMessage `json:"services"`
+		Credentials json.RawMessage `json:"credentials"`
+		Message     string          `json:"message"`
+		ReviewNote  string          `json:"review_note"`
+		ReviewedAt  *string         `json:"reviewed_at"`
+		CreatedAt   time.Time       `json:"created_at"`
+	}
+	if err := json.Unmarshal(respBody, &resp); err != nil {
+		return nil, fmt.Errorf("parsing proposal: %w", err)
+	}
+	return &store.Proposal{
+		ID:              resp.ID,
+		Status:          resp.Status,
+		ServicesJSON:    string(resp.Services),
+		CredentialsJSON: string(resp.Credentials),
+		Message:         resp.Message,
+		ReviewNote:      resp.ReviewNote,
+		ReviewedAt:      resp.ReviewedAt,
+		CreatedAt:       resp.CreatedAt,
+	}, nil
+}
+
 // parseProposalJSON parses the admin proposal API response into a store.Proposal.
 func parseProposalJSON(data []byte) (*store.Proposal, error) {
 	var resp struct {
@@ -305,21 +339,31 @@ var proposalListCmd = &cobra.Command{
 var proposalShowCmd = &cobra.Command{
 	Use:   "show <number>",
 	Short: "Show proposal details",
-	Args:  cobra.ExactArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		vault := resolveVault(cmd)
+	Long: `Show the details and status of a proposal.
 
+In agent mode (AGENT_VAULT_TOKEN set), AGENT_VAULT_VAULT (or --vault) is
+required.`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := strconv.Atoi(args[0])
 		if err != nil {
 			return fmt.Errorf("invalid proposal number: %s", args[0])
 		}
 
-		sess, err := ensureSession()
+		sess, tokenSource, err := resolveSession()
+		if err != nil {
+			return err
+		}
+		vault, err := resolveVaultForCommand(cmd, tokenSource)
 		if err != nil {
 			return err
 		}
 
-		cs, err := fetchProposal(sess, vault, id)
+		fetch := fetchProposal
+		if tokenSource != "" {
+			fetch = fetchProposalAsAgent
+		}
+		cs, err := fetch(sess, vault, id)
 		if err != nil {
 			return err
 		}
