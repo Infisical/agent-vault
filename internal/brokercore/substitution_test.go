@@ -440,3 +440,57 @@ func TestHasBodySubstitutions(t *testing.T) {
 		})
 	}
 }
+
+func TestApplySubstitutionsBasicAuth(t *testing.T) {
+	subs := []ResolvedSubstitution{
+		{Placeholder: "__gh_token_a__", Value: "token-a", In: []string{"basic_auth"}},
+		{Placeholder: "__gh_token_b__", Value: "token:b", In: []string{"basic_auth"}},
+	}
+	for _, tc := range []struct{ username, password, wantUser, wantPass string }{
+		{"x-access-token", "__gh_token_a__", "x-access-token", "token-a"},
+		{"x-access-token", "__gh_token_b__", "x-access-token", "token:b"},
+		{"user-__gh_token_a__", "prefix:__gh_token_a__", "user-token-a", "prefix:token-a"},
+	} {
+		req := http.Request{Header: http.Header{}}
+		req.SetBasicAuth(tc.username, tc.password)
+		req.Header.Set("Authorization", "bAsIc"+strings.TrimPrefix(req.Header.Get("Authorization"), "Basic"))
+		if err := ApplySubstitutions(nil, req.Header, subs); err != nil {
+			t.Fatal(err)
+		}
+		if user, pass, ok := req.BasicAuth(); !ok || user != tc.wantUser || pass != tc.wantPass {
+			t.Errorf("got (%q, %q, %t), want (%q, %q, true)", user, pass, ok, tc.wantUser, tc.wantPass)
+		}
+	}
+
+	req := http.Request{Header: http.Header{}}
+	req.SetBasicAuth("__gh_token_b__", "password")
+	err := ApplySubstitutions(nil, req.Header, subs)
+	if err == nil || strings.Contains(err.Error(), subs[1].Value) {
+		t.Fatal("expected username colon to be rejected without exposing the replacement")
+	}
+}
+
+func TestApplySubstitutionsBasicAuthPreservesHeaders(t *testing.T) {
+	req := http.Request{Header: http.Header{}}
+	req.SetBasicAuth("x-access-token", "__gh_token_a__")
+	basic := req.Header.Get("Authorization")
+	for _, tc := range []struct{ name, header, value, surface string }{
+		{"unmatched", "Authorization", "bAsIc dXNlcjpwYXNz", "basic_auth"},
+		{"malformed", "Authorization", "Basic !__gh_token_a__", "basic_auth"},
+		{"bearer", "Authorization", "Bearer __gh_token_a__", "basic_auth"},
+		{"proxy", "Proxy-Authorization", basic, "basic_auth"},
+		{"raw header", "Authorization", basic, "header"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			headers := http.Header{}
+			headers.Set(tc.header, tc.value)
+			subs := []ResolvedSubstitution{{Placeholder: "__gh_token_a__", Value: "token-a", In: []string{tc.surface}}}
+			if err := ApplySubstitutions(nil, headers, subs); err != nil {
+				t.Fatal(err)
+			}
+			if len(headers) != 1 || headers.Get(tc.header) != tc.value {
+				t.Errorf("expected original header, got %v", headers)
+			}
+		})
+	}
+}

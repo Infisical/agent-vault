@@ -200,8 +200,8 @@ The agent then sends `GET https://api.twilio.com/2010-04-01/Accounts/__account_s
 ### Field reference
 
 - `key` — UPPER_SNAKE_CASE credential reference. Must resolve to a credential in the vault or a slot in the same proposal.
-- `placeholder` — the exact wire string Agent Vault matches **case-sensitively** as a literal. Operators choose the string; the broker does not auto-wrap delimiters around it. The recommended convention is `__name__` (double-underscore-bounded snake_case).
-- `in` — list of surfaces the broker is allowed to scan. Subset of `path`, `query`, `header`, `body`, `websocket`. Defaults to `[path, query]` if omitted. `header`, `body`, and `websocket` must be explicit.
+- `placeholder` — the exact string Agent Vault matches **case-sensitively** as a literal. Operators choose the string; the broker does not auto-wrap delimiters around it. The recommended convention is `__name__` (double-underscore-bounded snake_case).
+- `in` — list of surfaces the broker is allowed to scan. Subset of `path`, `query`, `header`, `basic_auth`, `body`, `websocket`. Defaults to `[path, query]` if omitted. `header`, `basic_auth`, `body`, and `websocket` must be explicit.
 
 ### Scoping is the security boundary
 
@@ -221,6 +221,24 @@ The validator rejects placeholders that would cause false-positive substitutions
 ### `header` scope is request-wide
 
 When `in` includes `header`, the broker scans every outbound header for the placeholder — not one specific named header. Pick a unique placeholder so a typo or a copy-pasted value can't accidentally land in a header you didn't intend to rewrite. (Path and query are scoped to those URL components and don't have this concern.)
+
+### `basic_auth` scope
+
+For Git over HTTPS, let Git supply `x-access-token` as the username and `__gh_token_a__` as the password. Configure the service to pass through Git’s authorization header and opt in to substitution inside its Basic credentials.
+
+```yaml
+services:
+  - name: github-git
+    host: github.com
+    auth:
+      type: passthrough
+    substitutions:
+      - key: GH_TOKEN_A
+        placeholder: __gh_token_a__
+        in: [basic_auth]
+```
+
+The broker checks the decoded username and password of the outbound `Authorization` header separately and re-encodes the credentials after replacement. Passwords can contain colons. A replacement that introduces a colon into the username is rejected.
 
 ### `body` scope
 
