@@ -109,7 +109,7 @@ var CredentialKeyPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 
 // SubstitutionSurfaces lists the surfaces a substitution may declare in
 // its In list.
-var SubstitutionSurfaces = []string{"path", "query", "header", "body", "websocket"}
+var SubstitutionSurfaces = []string{"path", "query", "header", "basic_auth", "body", "websocket"}
 
 // DefaultSubstitutionSurfaces is applied when a substitution omits In.
 // "header" is a deliberate opt-in (CRLF guard required) so it is not

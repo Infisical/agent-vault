@@ -16,7 +16,7 @@ import (
 type ResolvedSubstitution struct {
 	Placeholder string
 	Value       string
-	In          []string // subset of {"path","query","header","body","websocket"} — security boundary
+	In          []string // subset of {"path","query","header","basic_auth","body","websocket"} — security boundary
 }
 
 // HasBodySubstitutions reports whether any substitution targets the
@@ -67,6 +67,20 @@ func ApplySubstitutions(u *url.URL, headers http.Header, subs []ResolvedSubstitu
 			case "query":
 				if u != nil {
 					u.RawQuery = strings.ReplaceAll(u.RawQuery, sub.Placeholder, url.QueryEscape(sub.Value))
+				}
+			case "basic_auth":
+				req := http.Request{Header: headers}
+				username, password, ok := req.BasicAuth()
+				if !ok {
+					continue
+				}
+				newUsername := strings.ReplaceAll(username, sub.Placeholder, sub.Value)
+				if strings.Contains(newUsername, ":") {
+					return fmt.Errorf("substitution into basic_auth username rejected: username cannot contain a colon")
+				}
+				newPassword := strings.ReplaceAll(password, sub.Placeholder, sub.Value)
+				if newUsername != username || newPassword != password {
+					req.SetBasicAuth(newUsername, newPassword)
 				}
 			case "header":
 				if headers == nil {

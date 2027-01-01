@@ -93,7 +93,17 @@ Some APIs put credentials in the URL path, query string, or request body instead
 ]
 ```
 
-The proxy finds the placeholder string and replaces it with the real credential. Supported surfaces: `path`, `query`, `header`, `body`, `websocket`. Defaults to `["path", "query"]` if omitted.
+The proxy finds the placeholder string and replaces it with the real credential. Supported surfaces: `path`, `query`, `header`, `basic_auth`, `body`, `websocket`. Defaults to `["path", "query"]` if omitted.
+
+For Git over HTTPS, configure a passthrough service with `{"key": "GH_TOKEN_A", "placeholder": "__gh_token_a__", "in": ["basic_auth"]}` in its substitutions. Git supplies `x-access-token` as the Basic username and `__gh_token_a__` as the password. The proxy replaces the decoded password before forwarding.
+
+Git only sends credentials it has been given, so tell it to use the placeholder for the repositories that need it:
+
+```bash
+git config --global url."https://x-access-token:__gh_token_a__@github.com/my-org/".insteadOf "https://github.com/my-org/"
+```
+
+Then clone with the normal URL (`git clone https://github.com/my-org/repo.git`). Add one such rule per owner to use a different placeholder for each.
 
 ## OAuth credentials
 

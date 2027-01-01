@@ -830,6 +830,7 @@ func TestValidateSubstitutionsValid(t *testing.T) {
 		{"hyphen delimiter", Substitution{Key: "ACCOUNT_SID", Placeholder: "sid-val", In: []string{"path"}}},
 		{"tilde delimiter", Substitution{Key: "ACCOUNT_SID", Placeholder: "~sid~val", In: []string{"path"}}},
 		{"in defaulted", Substitution{Key: "ACCOUNT_SID", Placeholder: "__sid__"}},
+		{"basic auth surface", Substitution{Key: "GH_TOKEN_A", Placeholder: "__gh_token_a__", In: []string{"basic_auth"}}},
 		{"header surface", Substitution{Key: "TENANT_ID", Placeholder: "__tenant__", In: []string{"header"}}},
 	}
 	for _, tc := range cases {
