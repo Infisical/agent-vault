@@ -238,6 +238,14 @@ services:
         in: [basic_auth]
 ```
 
+Git only sends credentials it has been given, so the service alone is not enough: a fresh client still prompts for a username. On the client, rewrite the URLs that need the token so that they carry the placeholder:
+
+```bash
+git config --global url."https://x-access-token:__gh_token_a__@github.com/my-org/".insteadOf "https://github.com/my-org/"
+```
+
+`git clone https://github.com/my-org/repo.git` then works without a prompt. The Git config holds only the placeholder, never the real token. To use several tokens on the same host, add one substitution and one rewrite rule per owner, each with its own placeholder.
+
 The broker checks the decoded username and password of the outbound `Authorization` header separately and re-encodes the credentials after replacement. Passwords can contain colons. A replacement that introduces a colon into the username is rejected.
 
 ### `body` scope
